@@ -1,8 +1,8 @@
-# FeltDiffusion — v0.1.4
+# FeltDiffusion — v0.1.5
 
 Proyecto independiente de Nil Masalles. Objetivo: transformar fotografías en pequeñas ilustraciones de rotulador de colores, sin fondo, con inferencia local en iPhone. Primero el motor; después la aplicación familiar de pago único.
 
-**Estado:** E01b validó una generación local MPS/FP32. La calidad todavía es fotográfica, no Felt-tip. E02 completado (5 de 6 salidas válidas); LCM FP32 tarda 5,3–10,4 s en este Mac, pero ningún resultado cumple la estética. E02FG preparado para probar segmentación. El repositorio no incluye pesos, fotografías personales ni un modelo entrenado.
+**Estado:** E01b validó una generación local MPS/FP32. La calidad todavía es fotográfica, no Felt-tip. E02 completado (5 de 6 salidas válidas); LCM FP32 tarda 5,3–10,4 s en este Mac, pero ningún resultado cumple la estética. E02FG completado: extracción/reencuadre mejora identidad y fondo, pero no logra el rotulador. E04a preparado para dataset y LoRA propio. El repositorio no incluye pesos, fotografías personales ni un modelo entrenado.
 
 ## Arranque rápido (Apple Silicon)
 
@@ -92,6 +92,14 @@ El preprocesador verifica un canal alfa no trivial, recorta el área visible y c
 
 El script Swift está escrito contra la API oficial de Vision y no ha sido compilado en el entorno Linux. Las pruebas Python de recorte/validación sí han pasado.
 
+## E04a — preparar el primer LoRA artístico (v0.1.5)
+
+```bash
+./.venv/bin/python -m feltdiffusion.dataset init
+```
+
+Crea un plan privado de 48 ilustraciones (40 train, 8 validation) con captions y prompts. **No son imágenes ya generadas.** Antes de entrenar hay que adquirir/crear y revisar ilustraciones con derechos adecuados. Véase [guía de dataset y entrenamiento](docs/TRAINING.md) para instrucciones, licencia, validación, smoke test y entrenamiento.
+
 ## Opciones
 - `--dry-run`: verifica imagen y plan sin PyTorch ni descarga (requiere Pillow).
 - `--mode lcm`: solo las dos configuraciones rápidas.
@@ -112,6 +120,6 @@ El script Swift está escrito contra la API oficial de Vision y no ha sido compi
 - `tests/`: pruebas unitarias sin modelos.
 - `inputs/`, `runs/`: privados, ignorados por Git. No publicar por defecto.
 
-Validación en el entorno de desarrollo: las 17 pruebas unitarias pasan. Nil ha confirmado la instalación y una inferencia DDIM/MPS FP32 real en su Mac. E02 se ejecutó completo con DDIM y LCM; el nuevo script Swift/Vision y E02FG requieren validación en el Mac. Este entorno de desarrollo no tiene PyTorch ni GPU.
+Validación en el entorno de desarrollo: las 22 pruebas unitarias pasan. Nil ha confirmado la instalación y una inferencia DDIM/MPS FP32 real en su Mac. E02 y E02FG se ejecutaron en el Mac; el entrenamiento LoRA todavía no se ha ejecutado. El resultado segmentado demuestra el preprocesado, no mide por separado latencia de Vision. Este entorno de desarrollo no tiene PyTorch ni GPU.
 
 No se necesita pagar por entrenamiento, contratar servidor, abrir una cuenta de desarrollador de Apple ni programar la interfaz iOS para E01.

@@ -129,7 +129,30 @@ Las tres configuraciones LCM no llegaron a ejecutarse. Las imágenes DDIM exitos
 
 ---
 
-## Próxima entrada (pendiente de evidencia) — E02FG
+## 2026-12-28 · Entrada 007 — E02FG: aislamiento funcional; comienza el dataset
+
+**Evidencia:** input normalizado y dos outputs entregados por Nil con manifest/CSV. LCM/MPS FP32, 512×512, seed 42, prompt específico, foreground=true, fill 72%. 2/2 salidas válidas sin errores numéricos ni rechazos. Carga desde caché: 9,635 s; adaptador: 0,754 s. La latencia de extracción Vision no se ha aportado por separado; no afirmamos que el script nativo se haya ejecutado hasta recibir su output, aunque se confirma que el PNG preprocesado y el benchmark han funcionado.
+
+| Método | Strength | Pasos efectivos | Tiempo (s) | Observación visual |
+|---|---:|---:|---:|---|
+| LCM | 0,65 | 5 | 7,893 | Taza reconocible y aislada; sombreado digital, asa abierta/reinterpretada |
+| LCM | 0,85 | 6 | 6,053 | Taza reconocible, asa cerrada y fondo blanco; líneas/gradientes ajenos al estilo |
+
+Frente a E02 raw, ya no aparecen mesa, pared, platillo, mano o lápices en estos dos outputs. El preprocesado modifica conjuntamente fondo, tamaño y encuadre; no aísla el efecto exclusivo de segmentación. El resultado 0,65 conserva más del contorno original, 0,85 simplifica y reconstruye ciertos elementos. Ninguno tiene la textura y color de rotuladores requerida.
+
+**Decisión:** mantenemos Vision/cutout como candidato de preprocesado, y LCM 0,65/0,85 como configuraciones de evaluación. Pasamos a E04a antes de escalar la prueba móvil E03: el primer LoRA artístico permitirá decidir qué modelo vale la pena convertir a Core ML. No afirmar que un LoRA de estilo resuelva la edición semántica; evaluar luego sobre fotografías separadas.
+
+**Dataset:** 48 ilustraciones planificadas, 40 train/8 validation, captions con trigger feltdoodle, categorías variadas y grupos separados. Son prompts y estructura, no imágenes; se requiere origen/autoría, autorización de entrenamiento y revisión manual. No empleamos outputs de OpenAI ni DOOD. BFL requiere licencia de datos sintéticos para entrenar con outputs FLUX; no lo asumimos como fuente autorizada. Candidato docente Qwen (pesos Apache 2.0) pendiente de condiciones específicas y decisión de infraestructura; alternativa arte original/encargado con derechos.
+
+**Código v0.1.5:** dataset init/validate/build; auditoría de nombres, hashes, split, grupos y procedencia declarada. Entrenador experimental SD1.5/PEFT rank 8 con cache de latentes/CLIP, entrenamiento UNet congelado salvo LoRA, FP32 y batch 1, loss, manifest y checkpoints. 22/22 tests unitarios pasan sin PyTorch. No hay dataset de imágenes ni inferencia/entrenamiento LoRA real en esta versión; hardware MPS training de 16 GB pendiente.
+
+**Siguiente paso:** inicializar manifest y decidir fuente de las 48 imágenes antes de contratar GPU. Smoke test con material autorizado, luego entrenamiento piloto 400 pasos y comparación LoRA con/sin LCM. No se publica foto/hash/imagenes ni se paga servicio alguno.
+
+**Coste adicional directo:** 0 € en GPU/API.
+
+---
+
+## Próxima entrada (pendiente de evidencia) — E04a dataset y training
 
 - Equipo y entorno:
 - Fecha, commit y modelos:

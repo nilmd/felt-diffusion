@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5 — 2026-12-28
+
+- Registra E02FG completo: dos resultados válidos, mejora de fondo e identidad; no alcanza estilo.
+- Plan de 48 ilustraciones (40 train / 8 validation), captions y prompts originales.
+- Inicializador, validación de procedencia declarada/duplicados/splits y preparación de dataset privado.
+- Entrenador experimental de LoRA SD1.5 con latentes/embeddings cacheados, loss, guardias numéricas y checkpoints.
+- 22 tests unitarios superados; todavía no hay imágenes de entrenamiento ni pesos entrenados.
+
 ## 0.1.4 — 2026-12-28
 
 - Cierra E02: cinco salidas válidas; LCM FP32 funciona, estética/fidelidad insuficientes.

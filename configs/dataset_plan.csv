@@ -1,0 +1,49 @@
+id,category,group,split,subject
+objects_train_01,objects,objects_train_01,train,a red toy wooden train
+objects_train_02,objects,objects_train_02,train,a blue watering can
+objects_train_03,objects,objects_train_03,train,a yellow rain boot
+objects_train_04,objects,objects_train_04,train,a green backpack
+objects_train_05,objects,objects_train_05,train,a small red bicycle helmet
+objects_train_06,objects,objects_train_06,train,a colorful striped umbrella
+objects_train_07,objects,objects_train_07,train,a pair of mittens
+objects_train_08,objects,objects_train_08,train,a yellow toy duck
+objects_validation_01,objects,objects_validation_01,validation,a teal alarm clock
+objects_validation_02,objects,objects_validation_02,validation,a pink teddy bear
+food_train_01,food,food_train_01,train,a red apple with a leaf
+food_train_02,food,food_train_02,train,a slice of watermelon
+food_train_03,food,food_train_03,train,a bowl of strawberries
+food_train_04,food,food_train_04,train,a chocolate cupcake with a single candle
+food_train_05,food,food_train_05,train,a cone of strawberry ice cream
+food_train_06,food,food_train_06,train,a slice of toast with jam
+food_train_07,food,food_train_07,train,a small bunch of bananas
+food_train_08,food,food_train_08,train,a glass of orange juice
+food_validation_01,food,food_validation_01,validation,a pear
+food_validation_02,food,food_validation_02,validation,a small stack of pancakes
+animals_train_01,animals,animals_train_01,train,a sitting golden dog
+animals_train_02,animals,animals_train_02,train,a sleepy orange cat curled up
+animals_train_03,animals,animals_train_03,train,a small rabbit with floppy ears
+animals_train_04,animals,animals_train_04,train,a blue bird on a tiny branch
+animals_train_05,animals,animals_train_05,train,a brown horse with a black mane
+animals_train_06,animals,animals_train_06,train,a small turtle with green shell
+animals_train_07,animals,animals_train_07,train,a black and white puppy
+animals_train_08,animals,animals_train_08,train,a colorful butterfly
+animals_validation_01,animals,animals_validation_01,validation,a red squirrel holding an acorn
+animals_validation_02,animals,animals_validation_02,validation,a gray kitten stretching
+daily_life_train_01,daily_life,daily_life_train_01,train,an adult in a red raincoat holding an umbrella
+daily_life_train_02,daily_life,daily_life_train_02,train,two adults holding hands on a walk
+daily_life_train_03,daily_life,daily_life_train_03,train,an adult hugging a small dog
+daily_life_train_04,daily_life,daily_life_train_04,train,an adult reading a book in a green sweater
+daily_life_train_05,daily_life,daily_life_train_05,train,an adult carrying a gift box
+daily_life_train_06,daily_life,daily_life_train_06,train,two adults sharing a picnic snack
+daily_life_train_07,daily_life,daily_life_train_07,train,an adult riding a yellow bicycle
+daily_life_train_08,daily_life,daily_life_train_08,train,an adult holding a flower bouquet
+daily_life_validation_01,daily_life,daily_life_validation_01,validation,an adult playing an acoustic guitar
+daily_life_validation_02,daily_life,daily_life_validation_02,validation,two adults high fiving
+places_train_01,places,places_train_01,train,a small red lighthouse on a rocky patch
+places_train_02,places,places_train_02,train,a little cottage with blue shutters
+places_train_03,places,places_train_03,train,an autumn tree with a few fallen leaves
+places_train_04,places,places_train_04,train,a colorful hot air balloon
+places_train_05,places,places_train_05,train,a yellow tram
+places_train_06,places,places_train_06,train,a small sailboat with a red sail
+places_train_07,places,places_train_07,train,a simple mountain peak with snow
+places_train_08,places,places_train_08,train,a tiny picnic tent

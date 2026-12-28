@@ -11,3 +11,7 @@ Fuentes:
 https://openai.com/policies/terms-of-use/
 https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
 https://huggingface.co/latent-consistency/lcm-lora-sdv1-5
+
+## E04a — dataset de estilo sin pares
+
+La primera fase aprende estilo con ilustraciones sin emparejar. `configs/dataset_plan.csv` y `docs/TRAINING.md` documentan el piloto. La validación de licencia se basa en revisión humana documentada antes de aprobar cada fila; el software solo verifica campos y consistencia, no la legalidad. La página de Black Forest Labs indica licencia específica para entrenamiento en salidas FLUX (https://help.bfl.ai/articles/9272590838). Qwen-Image-Edit es candidato de pesos Apache 2.0, pero no se usarán sus outputs sin comprobar condiciones aplicables y derechos de fuente.

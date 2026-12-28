@@ -26,3 +26,5 @@ Si E02 demuestra que SD1.5 no interpreta bien las fotografías, evaluar condicio
 
 ## Ritmo y responsabilidades
 Cada iteración dejará un commit o snapshot versionado, diario, comando reproducible, resultados, cambios de decisión y siguiente acción. Nil realiza los pasos con dispositivo/cuentas/credenciales y autoriza costes; el asistente diseña, implementa, prueba lo posible y pide solo la información indispensable. No se publicará código ni fotos, ni se contratará infraestructura sin autorización.
+
+**Ajuste tras E02FG:** E04a (dataset inicial y primer LoRA) se adelanta a E03, sin escalar todavía a un dataset grande. La segmentación y LCM en Mac funcionaron, pero primero necesitamos un candidato de estilo con calidad mínima para la prueba Core ML. E02 no ha evaluado aún 6–10 fotos distintas: el benchmark sobre un único control es diagnóstico, no generalización.
