@@ -1,8 +1,8 @@
-# FeltDiffusion — v0.1.2
+# FeltDiffusion — v0.1.3
 
 Proyecto independiente de Nil Masalles. Objetivo: transformar fotografías en pequeñas ilustraciones de rotulador de colores, sin fondo, con inferencia local en iPhone. Primero el motor; después la aplicación familiar de pago único.
 
-**Estado:** E01b validó una generación local MPS/FP32. La calidad todavía es fotográfica, no Felt-tip. E02 preparado para comparar prompts y strength. El repositorio no incluye pesos, fotografías personales ni un modelo entrenado.
+**Estado:** E01b validó una generación local MPS/FP32. La calidad todavía es fotográfica, no Felt-tip. E02 ejecutado parcialmente: DDIM generó dos imágenes válidas; LCM pendiente tras corregir carga offline. El repositorio no incluye pesos, fotografías personales ni un modelo entrenado.
 
 ## Arranque rápido (Apple Silicon)
 
@@ -59,6 +59,18 @@ Se generan seis casos (tres DDIM y tres LCM): prompt base y prompt que nombra el
 
 Comparar los seis resultados; valorar técnica de rotulador, reconocimiento del objeto (incluida su asa), aislamiento, miniatura y tiempo. LCM FP32 todavía no se ha verificado. No evaluar latencias de producción con una sola repetición. Si el prompt no es suficiente, avanzar a segmentación y LoRA de estilo en lugar de iterar indefinidamente sobre prompts.
 
+### Recuperación E02 si DDIM ya se ejecutó (v0.1.3)
+
+Diffusers requiere el nombre exacto de los pesos LoRA en modo offline. Se especifica `pytorch_lora_weights.safetensors`; si ya está en caché no hay que descargarlo de nuevo. No repitas DDIM. Continúa con:
+
+```bash
+./.venv/bin/python -m feltdiffusion.benchmark --experiment E02 --input inputs/control.jpg \
+  --subject "white ceramic coffee cup with a curved handle, filled with coffee" \
+  --precision fp32 --mode lcm --offline
+```
+
+Conserva ambas carpetas de resultados (la anterior DDIM y la nueva LCM); la comparación de calidad utiliza la misma foto, texto, intensidad y semilla. Las latencias de runs separados requieren cautela. Los casos guardados sobreviven a errores posteriores y las métricas parciales se recogen en el manifest.
+
 ## Opciones
 - `--dry-run`: verifica imagen y plan sin PyTorch ni descarga (requiere Pillow).
 - `--mode lcm`: solo las dos configuraciones rápidas.
@@ -79,6 +91,6 @@ Comparar los seis resultados; valorar técnica de rotulador, reconocimiento del 
 - `tests/`: pruebas unitarias sin modelos.
 - `inputs/`, `runs/`: privados, ignorados por Git. No publicar por defecto.
 
-Validación en el entorno de desarrollo: las 12 pruebas unitarias pasan. Nil ha confirmado la instalación y una inferencia DDIM/MPS FP32 real en su Mac. E02 aún no se ha ejecutado. Este entorno de desarrollo no tiene PyTorch ni GPU.
+Validación en el entorno de desarrollo: las 14 pruebas unitarias pasan. Nil ha confirmado la instalación y una inferencia DDIM/MPS FP32 real en su Mac. E02 se ejecutó parcialmente con DDIM; la corrección offline de LCM aún debe probarse en el Mac. Este entorno de desarrollo no tiene PyTorch ni GPU.
 
 No se necesita pagar por entrenamiento, contratar servidor, abrir una cuenta de desarrollador de Apple ni programar la interfaz iOS para E01.

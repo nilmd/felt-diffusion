@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 — 2026-12-28
+
+- Corrige carga LCM-LoRA offline especificando el nombre exacto de los pesos.
+- Conserva conteo, manifest de error y plantilla de revisión incluso si el benchmark falla tras casos previos.
+- Registra E02 parcial: dos resultados DDIM válidos, un rechazo y LCM no ejecutado.
+- 14 tests unitarios superados; continuación LCM pendiente de confirmar en el Mac.
+
 ## 0.1.2 — 2026-12-28
 
 - Registra E01b: una generación válida en DDIM/MPS FP32 (24,734 s), estética todavía fotográfica.

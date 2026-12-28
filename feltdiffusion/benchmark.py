@@ -15,6 +15,7 @@ from .style import PROMPT, NEGATIVE, subject_prompt
 
 MODEL = "stable-diffusion-v1-5/stable-diffusion-v1-5"
 LCM = "latent-consistency/lcm-lora-sdv1-5"
+LCM_WEIGHT_NAME = "pytorch_lora_weights.safetensors"
 
 def plan(mode, strength=None, experiment="E01"):
     """Keep the original E01 matrix, and group E02 by scheduler to avoid reloading."""
@@ -86,6 +87,21 @@ def classify_result(safety_flags, numerical_fault=False):
         return "safety_rejected"
     return "success"
 
+def load_lcm_adapter(pipe, offline):
+    """Use the exact published safetensors filename; offline cannot list Hub files."""
+    pipe.load_lora_weights(LCM, weight_name=LCM_WEIGHT_NAME,
+                           local_files_only=offline, use_safetensors=True)
+
+def result_counts(rows):
+    return {status: sum(row["status"] == status for row in rows)
+            for status in ("success","numerical_error","safety_rejected","safety_unavailable")}
+
+def write_review(path, rows):
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer=csv.writer(f)
+        writer.writerow(["file","style_1_5","fidelity_1_5","background_1_5","thumbnail_1_5","notes"])
+        writer.writerows([[row["file"],"","","","",""] for row in rows if row["file"]])
+
 def synchronize(torch, device):
     if device=="mps": torch.mps.synchronize()
     elif device=="cuda": torch.cuda.synchronize()
@@ -127,7 +143,7 @@ def main(argv=None):
     folder.mkdir(parents=True, exist_ok=False)
     img.save(folder/"input.png")
     meta = {"experiment":args.experiment, "started_utc":stamp, "input_sha256":hashlib.sha256(args.input.read_bytes()).hexdigest(),
-            "model":MODEL, "lcm_adapter":LCM, "model_revision":"main (not pinned yet)",
+            "model":MODEL, "lcm_adapter":LCM, "lcm_weight_name":LCM_WEIGHT_NAME, "model_revision":"main (not pinned yet)",
             "device":device, "dtype":str(dtype), "precision":precision, "weights_variant":weight_variant,
             "diagnostics":args.diagnostics, "platform":platform.platform(), "architecture":platform.machine(),
             "versions":{k:version(k) for k in ("torch","diffusers","transformers","peft","accelerate","Pillow")},
@@ -172,7 +188,7 @@ def main(argv=None):
                     pipe.scheduler = DDIMScheduler.from_config(scheduler_config)
                 else:
                     start = time.perf_counter()
-                    pipe.load_lora_weights(LCM, local_files_only=args.offline, use_safetensors=True)
+                    load_lcm_adapter(pipe, args.offline)
                     pipe.scheduler = LCMScheduler.from_config(scheduler_config)
                     synchronize(torch, device)
                     meta["adapter_load_seconds"] = round(time.perf_counter()-start, 3)
@@ -238,21 +254,20 @@ def main(argv=None):
                     writer.writerows(result_rows)
                 contact_sheet(sheet, folder/"comparison.png")
                 print(row, flush=True)
-        meta["result_counts"] = {status: sum(row["status"] == status for row in result_rows)
-                                 for status in ("success","numerical_error","safety_rejected","safety_unavailable")}
-        meta["status"] = "complete" if meta["result_counts"]["success"] == len(result_rows) else "completed_with_unsuccessful_cases"
+        meta["status"] = "complete" if result_counts(result_rows)["success"] == len(schedule)*args.repeat else "completed_with_unsuccessful_cases"
     except Exception as exc:
         meta["status"] = "failed"
         meta["error_type"] = type(exc).__name__
+        meta["error_detail"] = str(exc)
         raise
     finally:
         for hook in diagnostic_hooks:
             hook.remove()
+        meta["result_counts"] = result_counts(result_rows)
+        meta["planned_cases"] = len(schedule)*args.repeat
+        meta["recorded_cases"] = len(result_rows)
         write_json(folder/"manifest.json", meta)
-    with (folder/"review.csv").open("w", newline="", encoding="utf-8") as f:
-        writer=csv.writer(f)
-        writer.writerow(["file","style_1_5","fidelity_1_5","background_1_5","thumbnail_1_5","notes"])
-        writer.writerows([[row["file"],"","","","",""] for row in result_rows if row["file"]])
+        write_review(folder/"review.csv", result_rows)
     print(f"Done: {folder/'comparison.png'}")
 
 if __name__ == "__main__":

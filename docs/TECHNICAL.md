@@ -47,3 +47,7 @@ La primera ejecución MPS/FP16 devolvió 4 rechazos y un aviso de cast inválido
 ## E02: capacidad inicial de estilización
 
 E01b obtuvo una imagen válida a 24,734 s con DDIM, MPS FP32, 15 pasos efectivos y diagnóstico activo. La estética no cumple el objetivo: mantuvo fondo y fotorrealismo y perdió un detalle esencial. E02 compara seis casos: por cada scheduler, prompt base 0,85, prompt de sujeto 0,85 y prompt de sujeto 0,95. El encoder no admite textos largos: validamos longitud real y guardamos perfiles en el manifest. La comparación a 0,85 aísla el cambio de prompt dentro de cada método; la comparación del mismo perfil a 0,85/0,95 explora el efecto de strength. La guía y el negative prompt DDIM no cambian; LCM mantiene guidance 1.0. No se puede atribuir a un único factor la diferencia E01/E01b (foto y precisión cambiaron juntas). Medimos latencia provisional sin diagnóstico; no extrapolar a iPhone.
+
+### E02 parcial: carga LCM offline
+
+DDIM terminó tres casos (2 éxitos, 1 rechazo), pero LCM no se ejecutó: Diffusers requiere `weight_name` para resolver el adaptador offline. v0.1.3 emplea `pytorch_lora_weights.safetensors` y registra los casos efectivamente completados. La continuación usa `--mode lcm` y produce una carpeta separada; no se repiten los resultados DDIM. El filtro sigue activo.

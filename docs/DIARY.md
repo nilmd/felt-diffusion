@@ -82,7 +82,27 @@ Referencias: [SD1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusi
 
 ---
 
-## Próxima entrada (pendiente de evidencia) — E02
+## 2026-12-28 · Entrada 005 — E02 parcial y corrección de carga LCM offline
+
+**Evidencia:** output del terminal reportado por Nil. MPS/FP32, misma foto de control, seed 42, diagnósticos desactivados.
+
+| Método | Perfil | Strength | Pasos efectivos | Tiempo (s) | Estado |
+|---|---|---:|---:|---:|---|
+| DDIM | base | 0,85 | 20 | 21,468 | Rechazo de seguridad |
+| DDIM | subject | 0,85 | 20 | 25,901 | Éxito |
+| DDIM | subject | 0,95 | 22 | 24,362 | Éxito |
+
+Las tres configuraciones LCM no llegaron a ejecutarse. Las imágenes DDIM exitosas aún no se han revisado; no inferimos mejora artística solo por un resultado válido.
+
+**Incidencia:** Diffusers 0.35.2 requiere especificar `weight_name` en la llamada a `load_lora_weights` con `local_files_only=True`. E01 previamente descargó `pytorch_lora_weights.safetensors`; v0.1.3 indica ese nombre explícitamente. También guarda conteos y revisión de resultados parciales en el manifest si una etapa posterior falla. No se modifica la comprobación de seguridad ni se vuelve a intentar el caso rechazado.
+
+**Validación:** 14/14 tests unitarios superados en el entorno de desarrollo, incluyendo comprobación mock de parámetros offline y persistencia de casos parciales. La carga efectiva del adaptador con el cambio necesita ejecutarse en el Mac.
+
+**Siguiente paso:** conservar el run DDIM; ejecutar solo `--mode lcm` con foto, semilla, prompt y precisión iguales. Revisar ambas cuadrículas, con cautela al comparar tiempos de runs separados. Coste adicional de GPU/API: 0 €.
+
+---
+
+## Próxima entrada (pendiente de evidencia) — E02 completo
 
 - Equipo y entorno:
 - Fecha, commit y modelos:

@@ -1,10 +1,11 @@
 import tempfile
 import unittest
+from unittest.mock import Mock
 from pathlib import Path
 from PIL import Image
 from feltdiffusion.images import prepare, contact_sheet
 from feltdiffusion.style import subject_prompt
-from feltdiffusion.benchmark import plan, main, compute_precision, classify_result, assert_finite, NumericalError
+from feltdiffusion.benchmark import plan, main, compute_precision, classify_result, assert_finite, NumericalError, load_lcm_adapter, result_counts, write_review
 
 class BaselineTests(unittest.TestCase):
     def test_padding_and_size(self):
@@ -51,6 +52,23 @@ class BaselineTests(unittest.TestCase):
                 main(["--input",str(p),"--experiment","E02","--dry-run"])
             with self.assertRaises(SystemExit):
                 main(["--input",str(p),"--experiment","E02","--subject","cup","--strength","0.65","--dry-run"])
+    def test_offline_lcm_filename(self):
+        pipe = Mock()
+        load_lcm_adapter(pipe, True)
+        pipe.load_lora_weights.assert_called_once_with(
+            "latent-consistency/lcm-lora-sdv1-5",
+            weight_name="pytorch_lora_weights.safetensors",
+            local_files_only=True, use_safetensors=True)
+    def test_partial_results(self):
+        rows = [{"file":"valid.png","status":"success"},
+                {"file":"","status":"safety_rejected"}]
+        self.assertEqual(result_counts(rows), {"success":1,"numerical_error":0,
+                                              "safety_rejected":1,"safety_unavailable":0})
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/"review.csv"
+            write_review(p,rows)
+            self.assertEqual(p.read_text().splitlines()[1], "valid.png,,,,,")
+            self.assertEqual(len(p.read_text().splitlines()),2)
     def test_precision(self):
         self.assertEqual(compute_precision("mps","auto"),"fp32")
         self.assertEqual(compute_precision("cuda","auto"),"fp16")
