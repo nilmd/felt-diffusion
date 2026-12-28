@@ -66,7 +66,23 @@ Referencias: [SD1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusi
 
 ---
 
-## Próxima entrada (pendiente de evidencia) — E01b
+## 2026-12-28 · Entrada 004 — Primera generación válida; E02 preparado
+
+**Resultado E01b:** SD1.5, DDIM, MPS/FP32 con checkpoint FP16 cacheado; foto neutral de un objeto, seed 42, 512×512; 24 pasos solicitados, 15 efectivos, strength 0,65, guidance 7, diagnóstico activo. Manifest y CSV confirman 1 éxito, 0 errores numéricos, 0 rechazos de seguridad. Latencia 24,734 s; carga desde caché 9,917 s. Prompt 48/77 tokens. No se descargaron pesos nuevos.
+
+**Lectura técnica:** se ha validado una inferencia real con éxito en Mac Apple Silicon. Como hemos cambiado a la vez la foto y la precisión, no podemos atribuir causalmente el fallo anterior solo a FP16. FP32 queda como baseline estable para este equipo; LCM FP32 aún no está verificado.
+
+**Lectura visual:** el resultado conserva la taza y el café, pero pierde el asa y mantiene mesa, pared, luz y perspectiva casi fotográficas. No cumple la dirección artística Felt-tip ni el aislamiento del sujeto. Evaluación provisional del asistente: estilo 1/5, fidelidad 3/5, aislamiento 1/5, miniatura 3/5; son puntuaciones cualitativas sobre un caso, no métricas de rendimiento general.
+
+**Decisión:** E02 compara, en la misma foto y seed, el prompt genérico frente a uno anclado al sujeto, e incrementa strength para comprobar el compromiso entre estilización y fidelidad. 3 casos por scheduler (DDIM/LCM): base 0,85; subject 0,85; subject 0,95. No cambia la guidance de cada método ni el negative prompt DDIM. Se mantiene la comprobación de seguridad. Esta prueba es exploratoria; si no demuestra mejora artística suficiente, probar segmentación y orientar el siguiente esfuerzo a LoRA propio, sin perder tiempo refinando prompts a ciegas.
+
+**Desarrollo v0.1.2:** nuevas opciones `--experiment E02` y `--subject`, perfiles de prompt y control de longitud del texto. 12/12 tests unitarios superados sin PyTorch. No se ha ejecutado E02 en GPU en el entorno de desarrollo. No se publica fotografía, hash ni resultados gráficos.
+
+**Siguiente paso:** ejecutar E02 en el Mac con la misma foto de control, revisar los seis resultados, y seleccionar el siguiente camino (LoRA o segmentación + LoRA; considerar otro modelo si la pérdida de contenido es grave). Coste adicional de GPU/API: 0 €.
+
+---
+
+## Próxima entrada (pendiente de evidencia) — E02
 
 - Equipo y entorno:
 - Fecha, commit y modelos:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2 — 2026-12-28
+
+- Registra E01b: una generación válida en DDIM/MPS FP32 (24,734 s), estética todavía fotográfica.
+- Añade E02: seis casos de comparación entre prompt base y prompt anclado al sujeto con strength alto.
+- Registra perfil y texto exacto de prompt por experimento y comprueba su longitud.
+- Mantiene la compatibilidad con el benchmark E01 y los controles de seguridad.
+- Doce tests unitarios superados; E02 pendiente de ejecutar en el Mac.
+
 ## 0.1.1 — 2026-12-28
 
 - Registra E01: inferencia MPS ejecutada, cero salidas válidas.

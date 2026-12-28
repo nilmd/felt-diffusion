@@ -1,8 +1,8 @@
-# FeltDiffusion — v0.1.0
+# FeltDiffusion — v0.1.2
 
 Proyecto independiente de Nil Masalles. Objetivo: transformar fotografías en pequeñas ilustraciones de rotulador de colores, sin fondo, con inferencia local en iPhone. Primero el motor; después la aplicación familiar de pago único.
 
-**Estado:** E00 preparación completada. E01 preparado, pendiente de ejecutar con un modelo real. No contiene pesos, datos personales ni un modelo entrenado.
+**Estado:** E01b validó una generación local MPS/FP32. La calidad todavía es fotográfica, no Felt-tip. E02 preparado para comparar prompts y strength. El repositorio no incluye pesos, fotografías personales ni un modelo entrenado.
 
 ## Arranque rápido (Apple Silicon)
 
@@ -46,6 +46,19 @@ Si E01 devolvió imágenes negras, valores no finitos o avisos del filtro, **no 
 
 MPS ahora usa FP32 por defecto; conserva el checkpoint FP16 cacheado para no volver a descargar los pesos. Los cálculos de diagnóstico inspeccionan tensores y pueden añadir latencia. Un error numérico o un resultado rechazado se registra sin exportar la imagen. Si el primer caso funciona, repetiremos DDIM y LCM y, después, mediremos con diagnósticos desactivados. Si hay un error de memoria, detén la prueba y comparte el mensaje: no fuerces recursos.
 
+## E02 — Prompt y strength (v0.1.2)
+
+Mantén la misma foto de control de E01b. Si es la taza blanca de café, ejecuta:
+
+```bash
+./.venv/bin/python -m feltdiffusion.benchmark --experiment E02 --input inputs/control.jpg \
+  --subject "white ceramic coffee cup with a curved handle, filled with coffee" --precision fp32 --offline
+```
+
+Se generan seis casos (tres DDIM y tres LCM): prompt base y prompt que nombra el contenido a strength 0,85, y prompt de contenido a 0,95. La semilla, resolución, imagen, negative prompt DDIM y parámetros de cada método se mantienen. El aumento de strength puede afectar la fidelidad; es una prueba de calidad, no una optimización definitiva. Sin diagnósticos por defecto para no añadir sincronizaciones. Se registra el perfil en el CSV y el prompt exacto en el manifest.
+
+Comparar los seis resultados; valorar técnica de rotulador, reconocimiento del objeto (incluida su asa), aislamiento, miniatura y tiempo. LCM FP32 todavía no se ha verificado. No evaluar latencias de producción con una sola repetición. Si el prompt no es suficiente, avanzar a segmentación y LoRA de estilo en lugar de iterar indefinidamente sobre prompts.
+
 ## Opciones
 - `--dry-run`: verifica imagen y plan sin PyTorch ni descarga (requiere Pillow).
 - `--mode lcm`: solo las dos configuraciones rápidas.
@@ -66,6 +79,6 @@ MPS ahora usa FP32 por defecto; conserva el checkpoint FP16 cacheado para no vol
 - `tests/`: pruebas unitarias sin modelos.
 - `inputs/`, `runs/`: privados, ignorados por Git. No publicar por defecto.
 
-Validación aquí: las 5 pruebas unitarias pasan; **las dependencias ML, la autenticación/descarga de pesos y la inferencia no se han probado en este entorno**. No tiene GPU ni PyTorch. Este primer prototipo está diseñado para ejecutarse y verificarse en tu equipo.
+Validación en el entorno de desarrollo: las 12 pruebas unitarias pasan. Nil ha confirmado la instalación y una inferencia DDIM/MPS FP32 real en su Mac. E02 aún no se ha ejecutado. Este entorno de desarrollo no tiene PyTorch ni GPU.
 
 No se necesita pagar por entrenamiento, contratar servidor, abrir una cuenta de desarrollador de Apple ni programar la interfaz iOS para E01.

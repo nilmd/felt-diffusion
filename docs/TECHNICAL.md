@@ -43,3 +43,7 @@ El proyecto Apple ofrece conversión de VAE encoder para image-to-image. No damo
 ## E01b: diagnóstico numérico
 
 La primera ejecución MPS/FP16 devolvió 4 rechazos y un aviso de cast inválido. Esto no prueba un fallo de precisión ni permite inferir la naturaleza del contenido generado. Para aislar la causa, FP32 de cálculo reutiliza pesos FP16; la modalidad diagnóstica comprueba finitud de salida del encoder/decoder del VAE y de los latentes en cada paso. Los hooks y callbacks sincronizan GPU, por lo que esa latencia no debe compararse con ejecuciones ordinarias. El filtro se mantiene activo y únicamente guardamos resultados validados. E01b debe realizarse con una foto propia neutral sin personas identificables.
+
+## E02: capacidad inicial de estilización
+
+E01b obtuvo una imagen válida a 24,734 s con DDIM, MPS FP32, 15 pasos efectivos y diagnóstico activo. La estética no cumple el objetivo: mantuvo fondo y fotorrealismo y perdió un detalle esencial. E02 compara seis casos: por cada scheduler, prompt base 0,85, prompt de sujeto 0,85 y prompt de sujeto 0,95. El encoder no admite textos largos: validamos longitud real y guardamos perfiles en el manifest. La comparación a 0,85 aísla el cambio de prompt dentro de cada método; la comparación del mismo perfil a 0,85/0,95 explora el efecto de strength. La guía y el negative prompt DDIM no cambian; LCM mantiene guidance 1.0. No se puede atribuir a un único factor la diferencia E01/E01b (foto y precisión cambiaron juntas). Medimos latencia provisional sin diagnóstico; no extrapolar a iPhone.

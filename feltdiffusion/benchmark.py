@@ -1,4 +1,4 @@
-"""E01: paired image-to-image baseline using SD1.5 with DDIM and LCM-LoRA."""
+"""E01/E02: SD1.5 image-to-image experiments using DDIM and LCM-LoRA."""
 import argparse
 import csv
 import hashlib
@@ -11,17 +11,27 @@ from pathlib import Path
 from importlib.metadata import version
 
 from .images import prepare, contact_sheet
-from .style import PROMPT, NEGATIVE
+from .style import PROMPT, NEGATIVE, subject_prompt
 
 MODEL = "stable-diffusion-v1-5/stable-diffusion-v1-5"
 LCM = "latent-consistency/lcm-lora-sdv1-5"
 
-def plan(mode, strength=None):
+def plan(mode, strength=None, experiment="E01"):
+    """Keep the original E01 matrix, and group E02 by scheduler to avoid reloading."""
+    if experiment not in ("E01", "E02"):
+        raise ValueError(f"Unknown experiment: {experiment}")
     rows = []
+    methods = []
     if mode in ("all", "standard"):
-        rows.extend({"method":"ddim", "steps":24, "strength":s, "guidance":7.0} for s in (0.65, 0.85))
+        methods.append(("ddim", 24, 7.0))
     if mode in ("all", "lcm"):
-        rows.extend({"method":"lcm", "steps":8, "strength":s, "guidance":1.0} for s in (0.65, 0.85))
+        methods.append(("lcm", 8, 1.0))
+    profiles = (("base", 0.65), ("base", 0.85)) if experiment == "E01" else (
+        ("base", 0.85), ("subject", 0.85), ("subject", 0.95))
+    for method, steps, guidance in methods:
+        for profile, value in profiles:
+            rows.append({"method":method, "steps":steps, "strength":value,
+                         "guidance":guidance, "prompt_profile":profile})
     return rows if strength is None else [row for row in rows if row["strength"] == strength]
 
 def parser():
@@ -29,7 +39,9 @@ def parser():
     p.add_argument("--input", type=Path, required=True, help="Local photo (JPG, PNG, WEBP)")
     p.add_argument("--mode", choices=["all","standard","lcm"], default="all")
     p.add_argument("--device", choices=["auto","cuda","mps","cpu"], default="auto")
-    p.add_argument("--strength", type=float, choices=[0.65, 0.85], help="Run just one strength")
+    p.add_argument("--experiment", choices=["E01","E02"], default="E01")
+    p.add_argument("--subject", help="Short factual description for the subject-anchored E02 prompt")
+    p.add_argument("--strength", type=float, choices=[0.65, 0.85, 0.95], help="Run just one strength")
     p.add_argument("--precision", choices=["auto","fp32","fp16"], default="auto",
                    help="Compute precision: auto uses fp32 on MPS/CPU and fp16 on CUDA")
     p.add_argument("--diagnostics", action="store_true", help="Check finite tensors; adds GPU synchronization overhead")
@@ -83,12 +95,24 @@ def write_json(path, data):
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    if args.experiment == "E02" and not args.subject:
+        raise SystemExit("E02 requires --subject with a short description of the photo's subject.")
+    if args.experiment == "E01" and args.subject is not None:
+        raise SystemExit("--subject is only used in E02.")
+    prompts = {"base": PROMPT}
+    if args.experiment == "E02":
+        try:
+            prompts["subject"] = subject_prompt(args.subject)
+        except ValueError as exc:
+            raise SystemExit(str(exc))
     if not args.input.is_file():
         raise SystemExit(f"Input not found: {args.input}")
     img = prepare(args.input)
-    schedule = plan(args.mode, args.strength)
+    schedule = plan(args.mode, args.strength, args.experiment)
+    if not schedule:
+        raise SystemExit("No cases match the selected experiment and strength.")
     if args.dry_run:
-        print(json.dumps({"input_size":img.size, "cases":schedule, "seed":args.seed, "repeat":args.repeat, "precision":args.precision, "diagnostics":args.diagnostics}, indent=2))
+        print(json.dumps({"experiment":args.experiment, "input_size":img.size, "cases":schedule, "prompts":prompts, "seed":args.seed, "repeat":args.repeat, "precision":args.precision, "diagnostics":args.diagnostics}, indent=2))
         return
     import torch
     from diffusers import StableDiffusionImg2ImgPipeline, DDIMScheduler, LCMScheduler
@@ -99,15 +123,15 @@ def main(argv=None):
     # inference dtype is independent of the checkpoint's stored precision.
     weight_variant = "fp16" if device != "cpu" else None
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
-    folder = args.out / f"E01_{stamp}"
+    folder = args.out / f"{args.experiment}_{stamp}"
     folder.mkdir(parents=True, exist_ok=False)
     img.save(folder/"input.png")
-    meta = {"experiment":"E01", "started_utc":stamp, "input_sha256":hashlib.sha256(args.input.read_bytes()).hexdigest(),
+    meta = {"experiment":args.experiment, "started_utc":stamp, "input_sha256":hashlib.sha256(args.input.read_bytes()).hexdigest(),
             "model":MODEL, "lcm_adapter":LCM, "model_revision":"main (not pinned yet)",
             "device":device, "dtype":str(dtype), "precision":precision, "weights_variant":weight_variant,
             "diagnostics":args.diagnostics, "platform":platform.platform(), "architecture":platform.machine(),
             "versions":{k:version(k) for k in ("torch","diffusers","transformers","peft","accelerate","Pillow")},
-            "resolution":[512,512], "prompt":PROMPT, "negative_prompt_ddim":NEGATIVE,
+            "resolution":[512,512], "prompt":PROMPT, "prompt_profiles":prompts, "negative_prompt_ddim":NEGATIVE,
             "seed":args.seed, "repeat":args.repeat, "cases":schedule, "status":"started"}
     write_json(folder/"manifest.json", meta)
     result_rows, sheet = [], [(img,"Input")]
@@ -134,10 +158,12 @@ def main(argv=None):
         synchronize(torch, device)
         meta["model_load_seconds"] = round(time.perf_counter()-start, 3)
         scheduler_config = pipe.scheduler.config
-        meta["prompt_token_count"] = len(pipe.tokenizer(PROMPT, truncation=False).input_ids)
+        meta["prompt_token_counts"] = {name:len(pipe.tokenizer(prompt, truncation=False).input_ids)
+                                       for name, prompt in prompts.items()}
+        meta["prompt_token_count"] = meta["prompt_token_counts"]["base"]
         meta["prompt_max_tokens"] = pipe.tokenizer.model_max_length
-        if meta["prompt_token_count"] > meta["prompt_max_tokens"]:
-            print("Warning: prompt exceeds the encoder context; truncation expected.")
+        if any(count > meta["prompt_max_tokens"] for count in meta["prompt_token_counts"].values()):
+            raise ValueError("A prompt exceeds the text encoder context; use a shorter subject description.")
         current = None
         for case in schedule:
             if current != case["method"]:
@@ -151,14 +177,16 @@ def main(argv=None):
                     synchronize(torch, device)
                     meta["adapter_load_seconds"] = round(time.perf_counter()-start, 3)
             for rep in range(args.repeat):
-                name = f'{current}_s{case["strength"]:.2f}_r{rep+1}'
+                profile = case["prompt_profile"]
+                label = current.upper() if args.experiment == "E01" else f"{current.upper()} {profile}"
+                name = f'{current}_s{case["strength"]:.2f}_r{rep+1}' if args.experiment == "E01" else f'{current}_{profile}_s{case["strength"]:.2f}_r{rep+1}'
                 calls = []
                 def on_step(_pipe, index, _timestep, tensors):
                     calls.append(index)
                     if args.diagnostics:
                         assert_finite(torch, tensors["latents"], f"denoising_step_{index+1}")
                     return tensors
-                kwargs = dict(prompt=PROMPT, image=img, strength=case["strength"],
+                kwargs = dict(prompt=prompts[profile], image=img, strength=case["strength"],
                     num_inference_steps=case["steps"], guidance_scale=case["guidance"],
                     generator=torch.Generator(device="cpu").manual_seed(args.seed),
                     callback_on_step_end=on_step,
@@ -191,14 +219,14 @@ def main(argv=None):
                     image = output.images[0].convert("RGB")
                     filename = f"{name}.png"
                     image.save(folder/filename)
-                    sheet.append((image, f"{current.upper()} {case['strength']:.2f} {elapsed:.1f}s"))
+                    sheet.append((image, f"{label} {case['strength']:.2f} {elapsed:.1f}s"))
                 else:
                     # Do not export rejected, unvalidated, or numerically invalid image data.
                     from PIL import Image, ImageDraw
                     placeholder = Image.new("RGB", img.size, "#f0f0f0")
                     draw = ImageDraw.Draw(placeholder)
                     draw.text((20, 20), status, fill="#333333")
-                    sheet.append((placeholder, f"{current.upper()} {case['strength']:.2f} {elapsed:.1f}s"))
+                    sheet.append((placeholder, f"{label} {case['strength']:.2f} {elapsed:.1f}s"))
                 row = {"file":filename, **case, "actual_steps":len(calls),
                        "seed":args.seed, "repeat":rep+1, "seconds":elapsed,
                        "safety_flag":flagged, "status":status, "detail":detail,

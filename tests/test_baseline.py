@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from PIL import Image
 from feltdiffusion.images import prepare, contact_sheet
+from feltdiffusion.style import subject_prompt
 from feltdiffusion.benchmark import plan, main, compute_precision, classify_result, assert_finite, NumericalError
 
 class BaselineTests(unittest.TestCase):
@@ -26,6 +27,30 @@ class BaselineTests(unittest.TestCase):
     def test_single_strength(self):
         self.assertEqual(len(plan("standard", 0.65)),1)
         self.assertEqual(len(plan("all", 0.85)),2)
+    def test_e02_matrix(self):
+        rows = plan("all", experiment="E02")
+        self.assertEqual(len(rows), 6)
+        self.assertEqual([x["method"] for x in rows], ["ddim"]*3+["lcm"]*3)
+        self.assertEqual([(x["prompt_profile"],x["strength"]) for x in rows[:3]],
+                         [("base",0.85),("subject",0.85),("subject",0.95)])
+        self.assertEqual(len(plan("all",0.95,"E02")),2)
+    def test_subject_prompt(self):
+        prompt = subject_prompt("white cup with handle")
+        self.assertIn("white cup with handle",prompt)
+        self.assertIn("felt-tip marker",prompt)
+        with self.assertRaises(ValueError):
+            subject_prompt(" ")
+        with self.assertRaises(ValueError):
+            subject_prompt("x"*101)
+    def test_e02_dry_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"image.png"
+            Image.new("RGB",(200,100)).save(p)
+            main(["--input",str(p),"--experiment","E02","--subject","a white cup","--dry-run"])
+            with self.assertRaises(SystemExit):
+                main(["--input",str(p),"--experiment","E02","--dry-run"])
+            with self.assertRaises(SystemExit):
+                main(["--input",str(p),"--experiment","E02","--subject","cup","--strength","0.65","--dry-run"])
     def test_precision(self):
         self.assertEqual(compute_precision("mps","auto"),"fp32")
         self.assertEqual(compute_precision("cuda","auto"),"fp16")
