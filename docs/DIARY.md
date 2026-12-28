@@ -43,7 +43,30 @@ Referencias: [SD1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusi
 
 ---
 
-## Próxima entrada (pendiente de evidencia) — E01
+## 2026-12-28 · Entrada 003 — E01 ejecutado: inferencia local, problema numérico pendiente
+
+**Evidencia:** métricas CSV y manifest entregados por Nil; ejecución en MPS, FP16, 512×512, seed 42. CPU no utilizada como dispositivo de inferencia principal. Descarga/carga inicial: 341,55 s; descarga/carga de LCM: 30,733 s (no son latencia por imagen). Prompt: 48 tokens de un máximo de 77, sin truncación. La cuadrícula contenía solo la entrada; las cuatro salidas fueron rechazadas y no se guardaron.
+
+| Método | Strength | Pasos efectivos | Tiempo total (s) | Resultado |
+|---|---:|---:|---:|---|
+| DDIM | 0,65 | 15 | 26,526 | Rechazado |
+| DDIM | 0,85 | 20 | 16,212 | Rechazado |
+| LCM | 0,65 | 5 | 10,074 | Rechazado |
+| LCM | 0,85 | 6 | 3,809 | Rechazado |
+
+**Conclusión:** hemos validado que el pipeline y los adaptadores se ejecutan localmente con MPS. No hay ninguna imagen válida que permita juzgar calidad, ni una comparación robusta de latencia: primera ejecución de cada método, calentamiento y resultados rechazados. El indicador de seguridad no prueba que una entrada legítima fuera inapropiada; la advertencia de conversión de valores inválidos es compatible con NaN/Inf en algún tensor, pero no identifica el origen. Solo el primer caso emitió visiblemente el warning de cast; no sabemos si los demás compartieron el mismo fallo.
+
+**Decisión:** v0.1.1 incorpora precisión FP32 de cálculo por defecto para MPS, reutilizando el checkpoint FP16 de almacenamiento, y un modo diagnóstico para encoder/decoder VAE y pasos de denoising. El filtro sigue activo; cualquier fallo numérico, rechazo de seguridad o ausencia de decisión se registra sin guardar la imagen. Añadimos pruebas unitarias de clasificación, diagnóstico y selección de precisión. El cambio no se ha probado aún con PyTorch/MPS en el equipo de Nil.
+
+**Validación de código en el entorno de trabajo:** 9/9 tests unitarios superados (sin PyTorch). No se publica fotografía de entrada, su hash, ni las salidas.
+
+**Siguiente paso:** E01b — ejecutar solo DDIM, strength 0,65, FP32 y diagnósticos, con una fotografía de control inocua sin personas identificables y pesos cacheados. Si funciona, volver a comparar DDIM y LCM en la misma foto. Las medidas instrumentadas no se tomarán como latencia de producción. Si no funciona, localizar primera etapa numérica no finita o distinguir un rechazo de seguridad, y planificar el siguiente diagnóstico. No variar semillas para eludir un rechazo de seguridad.
+
+**Coste adicional directo:** 0 € en API/GPU cloud.
+
+---
+
+## Próxima entrada (pendiente de evidencia) — E01b
 
 - Equipo y entorno:
 - Fecha, commit y modelos:

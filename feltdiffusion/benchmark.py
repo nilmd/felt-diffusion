@@ -5,6 +5,7 @@ import hashlib
 import json
 import platform
 import time
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from importlib.metadata import version
@@ -15,19 +16,23 @@ from .style import PROMPT, NEGATIVE
 MODEL = "stable-diffusion-v1-5/stable-diffusion-v1-5"
 LCM = "latent-consistency/lcm-lora-sdv1-5"
 
-def plan(mode):
+def plan(mode, strength=None):
     rows = []
     if mode in ("all", "standard"):
         rows.extend({"method":"ddim", "steps":24, "strength":s, "guidance":7.0} for s in (0.65, 0.85))
     if mode in ("all", "lcm"):
         rows.extend({"method":"lcm", "steps":8, "strength":s, "guidance":1.0} for s in (0.65, 0.85))
-    return rows
+    return rows if strength is None else [row for row in rows if row["strength"] == strength]
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input", type=Path, required=True, help="Local photo (JPG, PNG, WEBP)")
     p.add_argument("--mode", choices=["all","standard","lcm"], default="all")
     p.add_argument("--device", choices=["auto","cuda","mps","cpu"], default="auto")
+    p.add_argument("--strength", type=float, choices=[0.65, 0.85], help="Run just one strength")
+    p.add_argument("--precision", choices=["auto","fp32","fp16"], default="auto",
+                   help="Compute precision: auto uses fp32 on MPS/CPU and fp16 on CUDA")
+    p.add_argument("--diagnostics", action="store_true", help="Check finite tensors; adds GPU synchronization overhead")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--repeat", type=int, default=1, choices=range(1,6))
     p.add_argument("--offline", action="store_true", help="Use cached weights only")
@@ -45,6 +50,30 @@ def choose_device(torch, requested, allow_cpu=False):
         raise RuntimeError("CPU only: stop to avoid a very slow run. Use --allow-cpu if intentional.")
     return device
 
+def compute_precision(device, requested):
+    if requested == "auto":
+        return "fp16" if device == "cuda" else "fp32"
+    if device == "cpu" and requested == "fp16":
+        raise ValueError("CPU fp16 is not supported by this benchmark")
+    return requested
+
+class NumericalError(RuntimeError):
+    """Invalid numerical output. Never export an image from this case."""
+
+def assert_finite(torch, tensor, stage):
+    if not bool(torch.isfinite(tensor).all().item()):
+        raise NumericalError(f"Non-finite values detected: {stage}")
+
+def classify_result(safety_flags, numerical_fault=False):
+    """Fail closed: only a valid image with a negative safety decision is accepted."""
+    if numerical_fault:
+        return "numerical_error"
+    if safety_flags is None or len(safety_flags) != 1 or safety_flags[0] is None:
+        return "safety_unavailable"
+    if bool(safety_flags[0]):
+        return "safety_rejected"
+    return "success"
+
 def synchronize(torch, device):
     if device=="mps": torch.mps.synchronize()
     elif device=="cuda": torch.cuda.synchronize()
@@ -57,34 +86,49 @@ def main(argv=None):
     if not args.input.is_file():
         raise SystemExit(f"Input not found: {args.input}")
     img = prepare(args.input)
-    schedule = plan(args.mode)
+    schedule = plan(args.mode, args.strength)
     if args.dry_run:
-        print(json.dumps({"input_size":img.size, "cases":schedule, "seed":args.seed, "repeat":args.repeat}, indent=2))
+        print(json.dumps({"input_size":img.size, "cases":schedule, "seed":args.seed, "repeat":args.repeat, "precision":args.precision, "diagnostics":args.diagnostics}, indent=2))
         return
     import torch
     from diffusers import StableDiffusionImg2ImgPipeline, DDIMScheduler, LCMScheduler
     device = choose_device(torch, args.device, args.allow_cpu)
-    dtype = torch.float32 if device=="cpu" else torch.float16
+    precision = compute_precision(device, args.precision)
+    dtype = torch.float32 if precision=="fp32" else torch.float16
+    # Keep the already downloaded fp16 checkpoint on accelerated devices;
+    # inference dtype is independent of the checkpoint's stored precision.
+    weight_variant = "fp16" if device != "cpu" else None
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     folder = args.out / f"E01_{stamp}"
     folder.mkdir(parents=True, exist_ok=False)
     img.save(folder/"input.png")
     meta = {"experiment":"E01", "started_utc":stamp, "input_sha256":hashlib.sha256(args.input.read_bytes()).hexdigest(),
             "model":MODEL, "lcm_adapter":LCM, "model_revision":"main (not pinned yet)",
-            "device":device, "dtype":str(dtype), "platform":platform.platform(), "architecture":platform.machine(),
+            "device":device, "dtype":str(dtype), "precision":precision, "weights_variant":weight_variant,
+            "diagnostics":args.diagnostics, "platform":platform.platform(), "architecture":platform.machine(),
             "versions":{k:version(k) for k in ("torch","diffusers","transformers","peft","accelerate","Pillow")},
             "resolution":[512,512], "prompt":PROMPT, "negative_prompt_ddim":NEGATIVE,
             "seed":args.seed, "repeat":args.repeat, "cases":schedule, "status":"started"}
     write_json(folder/"manifest.json", meta)
     result_rows, sheet = [], [(img,"Input")]
+    diagnostic_hooks = []
     print(f"Output directory: {folder}", flush=True)
     try:
-        print(f"Loading {MODEL} on {device}; first run downloads several GB.", flush=True)
+        print(f"Loading {MODEL} on {device} / {precision}; first run downloads several GB.", flush=True)
         start = time.perf_counter()
         pipe = StableDiffusionImg2ImgPipeline.from_pretrained(
             MODEL, torch_dtype=dtype, use_safetensors=True,
             local_files_only=args.offline,
-            **({"variant":"fp16"} if dtype==torch.float16 else {})).to(device)
+            **({"variant":weight_variant} if weight_variant else {})).to(device)
+        if pipe.safety_checker is None or pipe.feature_extractor is None:
+            raise RuntimeError("The pipeline safety checker is unavailable; stopping without generation.")
+        if args.diagnostics:
+            def finite_hook(stage):
+                def hook(_module, _inputs, tensor):
+                    assert_finite(torch, tensor, stage)
+                return hook
+            diagnostic_hooks.append(pipe.vae.encoder.register_forward_hook(finite_hook("vae_encoder")))
+            diagnostic_hooks.append(pipe.vae.decoder.register_forward_hook(finite_hook("vae_decoder")))
         if device == "mps":
             pipe.enable_attention_slicing()
         synchronize(torch, device)
@@ -111,26 +155,54 @@ def main(argv=None):
                 calls = []
                 def on_step(_pipe, index, _timestep, tensors):
                     calls.append(index)
+                    if args.diagnostics:
+                        assert_finite(torch, tensors["latents"], f"denoising_step_{index+1}")
                     return tensors
                 kwargs = dict(prompt=PROMPT, image=img, strength=case["strength"],
                     num_inference_steps=case["steps"], guidance_scale=case["guidance"],
                     generator=torch.Generator(device="cpu").manual_seed(args.seed),
-                    callback_on_step_end=on_step)
+                    callback_on_step_end=on_step,
+                    callback_on_step_end_tensor_inputs=["latents"])
                 if current == "ddim": kwargs["negative_prompt"] = NEGATIVE
                 synchronize(torch, device)
                 start = time.perf_counter()
                 print(f"Running {name}", flush=True)
-                with torch.inference_mode():
-                    output = pipe(**kwargs)
+                status, flagged, detail = "numerical_error", None, ""
+                try:
+                    with warnings.catch_warnings(record=True) as caught:
+                        warnings.simplefilter("always", RuntimeWarning)
+                        with torch.inference_mode():
+                            output = pipe(**kwargs)
+                    numeric_warnings = [str(w.message) for w in caught
+                                        if issubclass(w.category, RuntimeWarning)
+                                        and ("invalid value" in str(w.message) or "overflow" in str(w.message))]
+                    for w in caught:
+                        print(f"{w.category.__name__}: {w.message}", flush=True)
+                    flags = output.nsfw_content_detected
+                    flagged = bool(flags[0]) if flags is not None and len(flags)==1 and flags[0] is not None else None
+                    status = classify_result(flags, numerical_fault=bool(numeric_warnings))
+                    detail = "; ".join(numeric_warnings)
+                except NumericalError as exc:
+                    detail = str(exc)
                 synchronize(torch, device)
                 elapsed = round(time.perf_counter()-start, 3)
-                flagged = bool(output.nsfw_content_detected and output.nsfw_content_detected[0])
-                if not flagged:
+                filename = ""
+                if status == "success":
                     image = output.images[0].convert("RGB")
-                    image.save(folder/f"{name}.png")
+                    filename = f"{name}.png"
+                    image.save(folder/filename)
                     sheet.append((image, f"{current.upper()} {case['strength']:.2f} {elapsed:.1f}s"))
-                row = {"file":"" if flagged else f"{name}.png", **case, "actual_steps":len(calls),
-                       "seed":args.seed, "repeat":rep+1, "seconds":elapsed, "safety_flag":flagged}
+                else:
+                    # Do not export rejected, unvalidated, or numerically invalid image data.
+                    from PIL import Image, ImageDraw
+                    placeholder = Image.new("RGB", img.size, "#f0f0f0")
+                    draw = ImageDraw.Draw(placeholder)
+                    draw.text((20, 20), status, fill="#333333")
+                    sheet.append((placeholder, f"{current.upper()} {case['strength']:.2f} {elapsed:.1f}s"))
+                row = {"file":filename, **case, "actual_steps":len(calls),
+                       "seed":args.seed, "repeat":rep+1, "seconds":elapsed,
+                       "safety_flag":flagged, "status":status, "detail":detail,
+                       "precision":precision, "diagnostics":args.diagnostics}
                 result_rows.append(row)
                 with (folder/"metrics.csv").open("w", newline="", encoding="utf-8") as f:
                     writer = csv.DictWriter(f, fieldnames=list(row))
@@ -138,12 +210,16 @@ def main(argv=None):
                     writer.writerows(result_rows)
                 contact_sheet(sheet, folder/"comparison.png")
                 print(row, flush=True)
-        meta["status"] = "complete"
+        meta["result_counts"] = {status: sum(row["status"] == status for row in result_rows)
+                                 for status in ("success","numerical_error","safety_rejected","safety_unavailable")}
+        meta["status"] = "complete" if meta["result_counts"]["success"] == len(result_rows) else "completed_with_unsuccessful_cases"
     except Exception as exc:
         meta["status"] = "failed"
         meta["error_type"] = type(exc).__name__
         raise
     finally:
+        for hook in diagnostic_hooks:
+            hook.remove()
         write_json(folder/"manifest.json", meta)
     with (folder/"review.csv").open("w", newline="", encoding="utf-8") as f:
         writer=csv.writer(f)

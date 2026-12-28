@@ -39,3 +39,7 @@ El proyecto Apple ofrece conversión de VAE encoder para image-to-image. No damo
 - Hugging Face Diffusers LCM-LoRA (img2img y combinación de adaptadores): https://huggingface.co/docs/diffusers/main/using-diffusers/inference_with_lcm_lora
 - Apple Core ML Stable Diffusion: https://github.com/apple-aiml-research/ml-stable-diffusion
 - Apple Core ML Tools: https://github.com/apple/coremltools
+
+## E01b: diagnóstico numérico
+
+La primera ejecución MPS/FP16 devolvió 4 rechazos y un aviso de cast inválido. Esto no prueba un fallo de precisión ni permite inferir la naturaleza del contenido generado. Para aislar la causa, FP32 de cálculo reutiliza pesos FP16; la modalidad diagnóstica comprueba finitud de salida del encoder/decoder del VAE y de los latentes en cada paso. Los hooks y callbacks sincronizan GPU, por lo que esa latencia no debe compararse con ejecuciones ordinarias. El filtro se mantiene activo y únicamente guardamos resultados validados. E01b debe realizarse con una foto propia neutral sin personas identificables.

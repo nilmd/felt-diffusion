@@ -36,9 +36,22 @@ Primera descarga: varios GB. La duración real depende de hardware y conexión. 
 6. Abre `runs/E01_<fecha>/comparison.png`. En macOS puedes usar Finder para localizar los resultados. Pásame la cuadrícula, `metrics.csv`, `manifest.json` y la salida de doctor. No compartas fotos sensibles; puedes usar fotos de prueba no identificables.
 7. Tras la primera ejecución, puedes repetir sin descargar pesos con `--offline`.
 
+## E01b — diagnóstico numérico (v0.1.1)
+
+Si E01 devolvió imágenes negras, valores no finitos o avisos del filtro, **no desactives el filtro**. Usa una fotografía de control no sensible (p. ej., una taza o un juguete sin personas identificables) copiada a `inputs/control.jpg`. Ejecuta solo un caso:
+
+```bash
+./.venv/bin/python -m feltdiffusion.benchmark --input inputs/control.jpg --mode standard --strength 0.65 --precision fp32 --diagnostics --offline
+```
+
+MPS ahora usa FP32 por defecto; conserva el checkpoint FP16 cacheado para no volver a descargar los pesos. Los cálculos de diagnóstico inspeccionan tensores y pueden añadir latencia. Un error numérico o un resultado rechazado se registra sin exportar la imagen. Si el primer caso funciona, repetiremos DDIM y LCM y, después, mediremos con diagnósticos desactivados. Si hay un error de memoria, detén la prueba y comparte el mensaje: no fuerces recursos.
+
 ## Opciones
 - `--dry-run`: verifica imagen y plan sin PyTorch ni descarga (requiere Pillow).
 - `--mode lcm`: solo las dos configuraciones rápidas.
+- `--strength 0.65` o `--strength 0.85`: limita el benchmark a una fuerza de transformación.
+- `--precision auto|fp32|fp16`: precisión de cálculo; MPS/CPU auto usa FP32 y CUDA usa FP16.
+- `--diagnostics`: comprueba valores no finitos en el encoder y decoder VAE y cada paso del denoising.
 - `--repeat 3`: medir repetibilidad con misma semilla; descartar primera medida por calentamiento al calcular latencia.
 - `--device mps`: Apple Silicon. `--device cuda`: NVIDIA. CPU requiere `--allow-cpu` explícito, puede ser muy lento.
 - `--seed 123`: explorar variabilidad. La misma semilla no implica igualdad entre hardware/schedulers.
