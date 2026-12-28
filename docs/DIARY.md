@@ -102,7 +102,34 @@ Las tres configuraciones LCM no llegaron a ejecutarse. Las imágenes DDIM exitos
 
 ---
 
-## Próxima entrada (pendiente de evidencia) — E02 completo
+## 2026-12-28 · Entrada 006 — E02 completo: velocidad validada, identidad no
+
+**Evidencia:** ambos manifests confirman la misma entrada, misma semilla, prompts, resolución 512×512, FP32 en MPS y diagnósticos desactivados; DDIM y LCM ejecutados en runs separados. LCM se cargó desde caché (0,811 s) tras corregir el nombre de pesos.
+
+| Método | Perfil | Strength | Pasos | Tiempo (s) | Observación visual |
+|---|---|---:|---:|---:|---|
+| DDIM | base | 0,85 | 20 | 21,468 | Rechazo; sin imagen |
+| DDIM | subject | 0,85 | 20 | 25,901 | Foto, taza sin asa, mano y platillo inventados |
+| DDIM | subject | 0,95 | 22 | 24,362 | Taza plana con asa, mano y platillo inventados |
+| LCM | base | 0,85 | 6 | 10,400 | Sustituye taza por figura gráfica y mano |
+| LCM | subject | 0,85 | 6 | 6,796 | Taza reconocible y asa, añade platillo, fondo oscuro |
+| LCM | subject | 0,95 | 7 | 5,325 | Pictograma blanco, vapor y lápices inventados, fondo oscuro |
+
+**Conclusiones:** 5/6 salidas técnicamente válidas; 0/6 cumplen la dirección artística y la fidelidad exigidas. Para el prompt de sujeto, LCM fue aproximadamente 3,81× más rápido a 0,85 y 4,57× a 0,95 frente a DDIM en estos runs, sin comparación robusta de latencia por falta de repeticiones/calentamiento equivalente. Esto no es una medición de iPhone. El prompt genérico con strength alto puede perder completamente el sujeto; el específico ayuda con su categoría pero no garantiza su identidad, contexto ni estilo. A 0,95 mayor simplificación cuesta fidelidad y aparecen elementos nuevos. LCM subject 0,85 es el compromiso más reconocible de E02, no un candidato comercial.
+
+**Decisión:** parar la búsqueda de prompts. Frente a la tarea de eliminación de fondo y fidelidad, en E02FG probaremos un preprocesado controlable y nativo (Vision), antes de entrenar. Dos casos LCM con el mismo prompt de sujeto, strength 0,65/0,85, sobre un PNG transparente centrado al 72% del canvas. El caso 0,85 puede compararse con E02 raw, teniendo en cuenta que cambia el recorte además del fondo. La etapa de segmentación es medible por separado y no implica que el modelo genere un fondo blanco garantizado. Más adelante contemplar máscara y condicionamiento estructural; un LoRA de estilo por sí solo no garantiza conservar el sujeto.
+
+**Desarrollo v0.1.4:** herramienta Swift con `VNGenerateForegroundInstanceMaskRequest`, selección opcional de instancias, PNG transparente, preprocesado Python y benchmark E02FG. 17/17 tests unitarios Python superados. El entorno Linux no tiene Swift/Apple Vision; el script no se ha compilado ni ejecutado aún y E02FG necesita probarse en el Mac. No se publica ninguna imagen ni el hash de la foto.
+
+**Fuentes:** [Apple Vision foreground request](https://developer.apple.com/documentation/vision/vngenerateforegroundinstancemaskrequest), [generateMaskedImage](https://developer.apple.com/documentation/vision/vninstancemaskobservation/generatemaskedimage(ofinstances:from:croppedtoinstancesextent:)).
+
+**Siguiente paso:** validar extracción de taza y asa y dos resultados. Después, iniciar la preparación del dataset de estilo autorizado; decidir si entrenamiento de estilo debe acompañarse de condicionamiento de imagen. No usar imágenes generadas por OpenAI como dataset sin revisar condiciones y derechos.
+
+**Coste adicional directo:** 0 € en GPU/API.
+
+---
+
+## Próxima entrada (pendiente de evidencia) — E02FG
 
 - Equipo y entorno:
 - Fecha, commit y modelos:

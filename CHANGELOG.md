@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 — 2026-12-28
+
+- Cierra E02: cinco salidas válidas; LCM FP32 funciona, estética/fidelidad insuficientes.
+- Herramienta Swift para extracción local de instancias de primer plano con Apple Vision.
+- Preprocesado de PNG transparente, centrado y composición blanca.
+- E02FG: dos casos LCM con intensidad 0,65 y 0,85 sobre sujeto aislado.
+- 17 tests unitarios superados; compilación Swift e inferencia E02FG pendientes de validar en macOS.
+
 ## 0.1.3 — 2026-12-28
 
 - Corrige carga LCM-LoRA offline especificando el nombre exacto de los pesos.

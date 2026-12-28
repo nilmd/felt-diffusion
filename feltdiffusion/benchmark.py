@@ -1,4 +1,4 @@
-"""E01/E02: SD1.5 image-to-image experiments using DDIM and LCM-LoRA."""
+"""E01/E02/E02FG: SD1.5 image-to-image experiments using DDIM and LCM-LoRA."""
 import argparse
 import csv
 import hashlib
@@ -19,7 +19,7 @@ LCM_WEIGHT_NAME = "pytorch_lora_weights.safetensors"
 
 def plan(mode, strength=None, experiment="E01"):
     """Keep the original E01 matrix, and group E02 by scheduler to avoid reloading."""
-    if experiment not in ("E01", "E02"):
+    if experiment not in ("E01", "E02", "E02FG"):
         raise ValueError(f"Unknown experiment: {experiment}")
     rows = []
     methods = []
@@ -27,8 +27,12 @@ def plan(mode, strength=None, experiment="E01"):
         methods.append(("ddim", 24, 7.0))
     if mode in ("all", "lcm"):
         methods.append(("lcm", 8, 1.0))
-    profiles = (("base", 0.65), ("base", 0.85)) if experiment == "E01" else (
-        ("base", 0.85), ("subject", 0.85), ("subject", 0.95))
+    if experiment == "E01":
+        profiles = (("base", 0.65), ("base", 0.85))
+    elif experiment == "E02":
+        profiles = (("base", 0.85), ("subject", 0.85), ("subject", 0.95))
+    else:
+        profiles = (("subject", 0.65), ("subject", 0.85))
     for method, steps, guidance in methods:
         for profile, value in profiles:
             rows.append({"method":method, "steps":steps, "strength":value,
@@ -40,8 +44,9 @@ def parser():
     p.add_argument("--input", type=Path, required=True, help="Local photo (JPG, PNG, WEBP)")
     p.add_argument("--mode", choices=["all","standard","lcm"], default="all")
     p.add_argument("--device", choices=["auto","cuda","mps","cpu"], default="auto")
-    p.add_argument("--experiment", choices=["E01","E02"], default="E01")
-    p.add_argument("--subject", help="Short factual description for the subject-anchored E02 prompt")
+    p.add_argument("--experiment", choices=["E01","E02","E02FG"], default="E01")
+    p.add_argument("--foreground", action="store_true", help="Crop and center transparent subject at 72% canvas extent")
+    p.add_argument("--subject", help="Short factual description for subject-anchored experiments")
     p.add_argument("--strength", type=float, choices=[0.65, 0.85, 0.95], help="Run just one strength")
     p.add_argument("--precision", choices=["auto","fp32","fp16"], default="auto",
                    help="Compute precision: auto uses fp32 on MPS/CPU and fp16 on CUDA")
@@ -111,24 +116,29 @@ def write_json(path, data):
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    if args.experiment == "E02" and not args.subject:
-        raise SystemExit("E02 requires --subject with a short description of the photo's subject.")
+    if args.experiment != "E01" and not args.subject:
+        raise SystemExit("This experiment requires --subject with a short description of the photo's subject.")
+    if args.experiment == "E02FG" and not args.foreground:
+        raise SystemExit("E02FG requires --foreground and a transparent subject PNG.")
     if args.experiment == "E01" and args.subject is not None:
-        raise SystemExit("--subject is only used in E02.")
+        raise SystemExit("--subject is only used in E02 and E02FG.")
     prompts = {"base": PROMPT}
-    if args.experiment == "E02":
+    if args.experiment != "E01":
         try:
             prompts["subject"] = subject_prompt(args.subject)
         except ValueError as exc:
             raise SystemExit(str(exc))
     if not args.input.is_file():
         raise SystemExit(f"Input not found: {args.input}")
-    img = prepare(args.input)
+    try:
+        img = prepare(args.input, foreground=args.foreground)
+    except ValueError as exc:
+        raise SystemExit(str(exc))
     schedule = plan(args.mode, args.strength, args.experiment)
     if not schedule:
         raise SystemExit("No cases match the selected experiment and strength.")
     if args.dry_run:
-        print(json.dumps({"experiment":args.experiment, "input_size":img.size, "cases":schedule, "prompts":prompts, "seed":args.seed, "repeat":args.repeat, "precision":args.precision, "diagnostics":args.diagnostics}, indent=2))
+        print(json.dumps({"experiment":args.experiment, "input_size":img.size, "cases":schedule, "prompts":prompts, "seed":args.seed, "repeat":args.repeat, "precision":args.precision, "diagnostics":args.diagnostics, "foreground":args.foreground}, indent=2))
         return
     import torch
     from diffusers import StableDiffusionImg2ImgPipeline, DDIMScheduler, LCMScheduler
@@ -145,7 +155,7 @@ def main(argv=None):
     meta = {"experiment":args.experiment, "started_utc":stamp, "input_sha256":hashlib.sha256(args.input.read_bytes()).hexdigest(),
             "model":MODEL, "lcm_adapter":LCM, "lcm_weight_name":LCM_WEIGHT_NAME, "model_revision":"main (not pinned yet)",
             "device":device, "dtype":str(dtype), "precision":precision, "weights_variant":weight_variant,
-            "diagnostics":args.diagnostics, "platform":platform.platform(), "architecture":platform.machine(),
+            "diagnostics":args.diagnostics, "foreground":args.foreground, "foreground_fill":0.72 if args.foreground else None, "platform":platform.platform(), "architecture":platform.machine(),
             "versions":{k:version(k) for k in ("torch","diffusers","transformers","peft","accelerate","Pillow")},
             "resolution":[512,512], "prompt":PROMPT, "prompt_profiles":prompts, "negative_prompt_ddim":NEGATIVE,
             "seed":args.seed, "repeat":args.repeat, "cases":schedule, "status":"started"}

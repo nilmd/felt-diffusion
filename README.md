@@ -1,8 +1,8 @@
-# FeltDiffusion — v0.1.3
+# FeltDiffusion — v0.1.4
 
 Proyecto independiente de Nil Masalles. Objetivo: transformar fotografías en pequeñas ilustraciones de rotulador de colores, sin fondo, con inferencia local en iPhone. Primero el motor; después la aplicación familiar de pago único.
 
-**Estado:** E01b validó una generación local MPS/FP32. La calidad todavía es fotográfica, no Felt-tip. E02 ejecutado parcialmente: DDIM generó dos imágenes válidas; LCM pendiente tras corregir carga offline. El repositorio no incluye pesos, fotografías personales ni un modelo entrenado.
+**Estado:** E01b validó una generación local MPS/FP32. La calidad todavía es fotográfica, no Felt-tip. E02 completado (5 de 6 salidas válidas); LCM FP32 tarda 5,3–10,4 s en este Mac, pero ningún resultado cumple la estética. E02FG preparado para probar segmentación. El repositorio no incluye pesos, fotografías personales ni un modelo entrenado.
 
 ## Arranque rápido (Apple Silicon)
 
@@ -71,6 +71,27 @@ Diffusers requiere el nombre exacto de los pesos LoRA en modo offline. Se especi
 
 Conserva ambas carpetas de resultados (la anterior DDIM y la nueva LCM); la comparación de calidad utiliza la misma foto, texto, intensidad y semilla. Las latencias de runs separados requieren cautela. Los casos guardados sobreviven a errores posteriores y las métricas parciales se recogen en el manifest.
 
+## E02FG — Aislar el sujeto antes de difundir (v0.1.4)
+
+En macOS 14+ con Swift disponible, extrae el primer plano con Apple Vision. No requiere instalar paquetes ni descargar modelos para segmentación:
+
+```bash
+swift scripts/foreground.swift inputs/control.jpg inputs/control_foreground.png
+```
+
+Abre el PNG y comprueba que conserva el objeto entero (por ejemplo, taza y asa). Si detecta más de una instancia, imprime los índices y permite elegir un subconjunto con un tercer argumento, p. ej. `1`. No sobrescribe archivos existentes. Si el script no compila o la máscara no es útil, reporta el error; puedes usar la acción nativa de Finder «Eliminar fondo» como alternativa y guardar el PNG transparente con el mismo nombre.
+
+```bash
+./.venv/bin/python -m feltdiffusion.benchmark --experiment E02FG \
+  --input inputs/control_foreground.png --foreground \
+  --subject "white ceramic coffee cup with a curved handle, filled with coffee" \
+  --precision fp32 --mode lcm --offline
+```
+
+El preprocesador verifica un canal alfa no trivial, recorta el área visible y centra el sujeto sobre blanco ocupando aproximadamente el 72% del lado mayor. Ejecuta dos intensidades (0,65 y 0,85), respecto al 0,85 de E02 se mantiene igual el modelo, semilla, prompt y parámetros LCM. El recorte/reencuadre también cambia, por lo que estamos evaluando el preprocesado completo, no solo el efecto de eliminar fondo. Vision se ejecuta aparte: su tiempo no está incluido en la latencia de difusión. La capa de seguridad sigue activa.
+
+El script Swift está escrito contra la API oficial de Vision y no ha sido compilado en el entorno Linux. Las pruebas Python de recorte/validación sí han pasado.
+
 ## Opciones
 - `--dry-run`: verifica imagen y plan sin PyTorch ni descarga (requiere Pillow).
 - `--mode lcm`: solo las dos configuraciones rápidas.
@@ -91,6 +112,6 @@ Conserva ambas carpetas de resultados (la anterior DDIM y la nueva LCM); la comp
 - `tests/`: pruebas unitarias sin modelos.
 - `inputs/`, `runs/`: privados, ignorados por Git. No publicar por defecto.
 
-Validación en el entorno de desarrollo: las 14 pruebas unitarias pasan. Nil ha confirmado la instalación y una inferencia DDIM/MPS FP32 real en su Mac. E02 se ejecutó parcialmente con DDIM; la corrección offline de LCM aún debe probarse en el Mac. Este entorno de desarrollo no tiene PyTorch ni GPU.
+Validación en el entorno de desarrollo: las 17 pruebas unitarias pasan. Nil ha confirmado la instalación y una inferencia DDIM/MPS FP32 real en su Mac. E02 se ejecutó completo con DDIM y LCM; el nuevo script Swift/Vision y E02FG requieren validación en el Mac. Este entorno de desarrollo no tiene PyTorch ni GPU.
 
 No se necesita pagar por entrenamiento, contratar servidor, abrir una cuenta de desarrollador de Apple ni programar la interfaz iOS para E01.

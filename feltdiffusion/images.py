@@ -1,11 +1,22 @@
 from pathlib import Path
 from PIL import Image, ImageOps, ImageDraw
 
-def prepare(path: Path, size: int = 512) -> Image.Image:
-    """Respect EXIF orientation, preserve aspect ratio, composite on white, strip metadata."""
+def prepare(path: Path, size: int = 512, foreground: bool = False) -> Image.Image:
+    """Normalize on white; optionally crop a transparent foreground to 72% of canvas."""
     with Image.open(path) as raw:
         img = ImageOps.exif_transpose(raw).convert("RGBA")
-        img.thumbnail((size, size), Image.Resampling.LANCZOS)
+        if foreground:
+            alpha = img.getchannel("A")
+            if alpha.getextrema()[0] == 255:
+                raise ValueError("Foreground input must have a transparent background (RGBA PNG).")
+            bbox = alpha.point(lambda value: 255 if value >= 16 else 0).getbbox()
+            if bbox is None:
+                raise ValueError("Foreground input has no visible subject.")
+            img = img.crop(bbox)
+            side = max(1, round(size * 0.72))
+            img = ImageOps.contain(img, (side, side), method=Image.Resampling.LANCZOS)
+        else:
+            img.thumbnail((size, size), Image.Resampling.LANCZOS)
         canvas = Image.new("RGB", (size, size), "white")
         canvas.paste(img, ((size-img.width)//2, (size-img.height)//2), img)
     return canvas

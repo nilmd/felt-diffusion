@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageDraw
 from feltdiffusion.images import prepare, contact_sheet
 from feltdiffusion.style import subject_prompt
 from feltdiffusion.benchmark import plan, main, compute_precision, classify_result, assert_finite, NumericalError, load_lcm_adapter, result_counts, write_review
@@ -21,6 +21,28 @@ class BaselineTests(unittest.TestCase):
             p=Path(d)/"image.png"
             Image.new("RGBA",(512,512),(255,0,0,0)).save(p)
             self.assertEqual(prepare(p).getpixel((256,256)),(255,255,255))
+    def test_foreground_crop_and_center(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"subject.png"
+            src=Image.new("RGBA",(600,400),(0,0,0,0))
+            ImageDraw.Draw(src).rectangle((400,100,499,199),fill=(255,0,0,255))
+            src.save(p)
+            out=prepare(p,foreground=True)
+            self.assertEqual(out.size,(512,512))
+            self.assertEqual(out.getpixel((256,256)),(255,0,0))
+            self.assertEqual(out.getpixel((0,0)),(255,255,255))
+            self.assertEqual(out.getpixel((72,72)),(255,0,0))
+    def test_foreground_rejects_opaque_and_empty(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"subject.png"
+            for alpha in (255,0):
+                Image.new("RGBA",(80,80),(255,0,0,alpha)).save(p)
+                with self.assertRaises(ValueError):
+                    prepare(p,foreground=True)
+    def test_foreground_matrix(self):
+        rows=plan("lcm",experiment="E02FG")
+        self.assertEqual([(x["prompt_profile"],x["strength"]) for x in rows],
+                         [("subject",0.65),("subject",0.85)])
     def test_plan(self):
         self.assertEqual(len(plan("all")),4)
         self.assertEqual(len(plan("lcm")),2)

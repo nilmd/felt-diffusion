@@ -51,3 +51,7 @@ E01b obtuvo una imagen válida a 24,734 s con DDIM, MPS FP32, 15 pasos efectivos
 ### E02 parcial: carga LCM offline
 
 DDIM terminó tres casos (2 éxitos, 1 rechazo), pero LCM no se ejecutó: Diffusers requiere `weight_name` para resolver el adaptador offline. v0.1.3 emplea `pytorch_lora_weights.safetensors` y registra los casos efectivamente completados. La continuación usa `--mode lcm` y produce una carpeta separada; no se repiten los resultados DDIM. El filtro sigue activo.
+
+### E02FG: separación previa del sujeto
+
+E02 confirma LCM FP32 funcional, con 5,325–10,4 s en el Mac, pero falla la identidad y/o estilo. La segmentación nativa usa Vision (macOS 14+) y produce RGBA conservando selección; Python valida alfa, recorta el sujeto y compone sobre blanco centrado al 72%. Los dos casos LCM mantienen prompt específico y prueban strength 0,65/0,85. La generación puede añadir fondo u objetos a pesar del recorte; la extracción no sustituye al fine-tuning. Comparar E02 subject 0,85 vs E02FG subject 0,85 sobre la misma foto, teniendo en cuenta que cambia el encuadre. Cronometrar Vision separadamente; no confundir latencia de modelo con total de la app. La implementación Vision debe validarse en Mac y adaptarse al target iOS antes de usarla en producción.
