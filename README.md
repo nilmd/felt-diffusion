@@ -1,0 +1,58 @@
+# FeltDiffusion — v0.1.0
+
+Proyecto independiente de Nil Masalles. Objetivo: transformar fotografías en pequeñas ilustraciones de rotulador de colores, sin fondo, con inferencia local en iPhone. Primero el motor; después la aplicación familiar de pago único.
+
+**Estado:** E00 preparación completada. E01 preparado, pendiente de ejecutar con un modelo real. No contiene pesos, datos personales ni un modelo entrenado.
+
+## Arranque rápido (Apple Silicon)
+
+Requisitos: Mac con Apple Silicon, Python 3.11 o 3.12 nativo arm64, conexión para instalar paquetes/modelos y espacio libre (recomendamos reservar 15 GB). Para Intel o un Mac sin memoria suficiente, consultar antes de instalar; usaremos una máquina con GPU NVIDIA para la prueba si procede.
+
+1. Descomprime este ZIP y abre Terminal en la carpeta FeltDiffusion.
+2. Comprueba el equipo:
+
+```bash
+python3 -m feltdiffusion.doctor
+```
+
+3. Si Python es 3.11/3.12 y el equipo es compatible:
+
+```bash
+bash bootstrap.sh
+source .venv/bin/activate
+```
+
+Si tienes otro Python, indica su ruta: `PYTHON=python3.11 bash bootstrap.sh`. No usa ni modifica Conda, ni instala paquetes en el Python global. Si no tienes esa versión o la terminal es Intel/Rosetta, pásame la salida de doctor y adaptaremos los comandos.
+
+4. Copia una foto propia, preferiblemente sin menores identificables para esta primera prueba, a `inputs/photo.jpg` (también se admiten PNG o WEBP; ajusta la ruta).
+5. Ejecuta las cuatro configuraciones:
+
+```bash
+python -m feltdiffusion.benchmark --input inputs/photo.jpg
+```
+
+Primera descarga: varios GB. La duración real depende de hardware y conexión. En cada transformación la fotografía se procesa localmente; no se envía al Hub. El Hub solo sirve los pesos. No se solicitan claves de API. Si aparece un error, no cambies versiones a ciegas: envíame el mensaje completo.
+
+6. Abre `runs/E01_<fecha>/comparison.png`. En macOS puedes usar Finder para localizar los resultados. Pásame la cuadrícula, `metrics.csv`, `manifest.json` y la salida de doctor. No compartas fotos sensibles; puedes usar fotos de prueba no identificables.
+7. Tras la primera ejecución, puedes repetir sin descargar pesos con `--offline`.
+
+## Opciones
+- `--dry-run`: verifica imagen y plan sin PyTorch ni descarga (requiere Pillow).
+- `--mode lcm`: solo las dos configuraciones rápidas.
+- `--repeat 3`: medir repetibilidad con misma semilla; descartar primera medida por calentamiento al calcular latencia.
+- `--device mps`: Apple Silicon. `--device cuda`: NVIDIA. CPU requiere `--allow-cpu` explícito, puede ser muy lento.
+- `--seed 123`: explorar variabilidad. La misma semilla no implica igualdad entre hardware/schedulers.
+- `--offline`: solo caché ya descargada; no confundir con una primera instalación offline.
+
+## Estructura
+- `docs/ROADMAP.md`: fases, condiciones de avance y responsabilidades.
+- `docs/TECHNICAL.md`: arquitectura, decisiones, criterios y referencias.
+- `docs/DIARY.md`: diario de desarrollo (instantánea incluida en este ZIP; el diario separado es el registro vivo).
+- `docs/DATA_POLICY.md`: procedencia de datos y licencias.
+- `feltdiffusion/`: preprocesado, prompt, hardware y benchmark.
+- `tests/`: pruebas unitarias sin modelos.
+- `inputs/`, `runs/`: privados, ignorados por Git. No publicar por defecto.
+
+Validación aquí: las 5 pruebas unitarias pasan; **las dependencias ML, la autenticación/descarga de pesos y la inferencia no se han probado en este entorno**. No tiene GPU ni PyTorch. Este primer prototipo está diseñado para ejecutarse y verificarse en tu equipo.
+
+No se necesita pagar por entrenamiento, contratar servidor, abrir una cuenta de desarrollador de Apple ni programar la interfaz iOS para E01.
